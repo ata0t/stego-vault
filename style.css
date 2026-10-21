@@ -75,6 +75,8 @@ body {
 
 button, input, textarea { font: inherit; color: inherit; }
 
+[hidden] { display: none !important; }
+
 :focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
 
 ::selection { background: var(--ac-bg); color: var(--t1); }
@@ -319,7 +321,41 @@ textarea:focus,
 textarea::placeholder,
 .key-input::placeholder { color: var(--t3); }
 
-.cap-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.attach-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+
+.file-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 3px 3px 10px;
+  border: 1px solid var(--bd);
+  border-radius: var(--radius);
+  background: var(--s1);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.file-chip-name { min-width: 0; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-chip-size { color: var(--t3); white-space: nowrap; }
+
+.file-chip-x {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--t3);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.file-chip-x:hover { background: var(--s2); color: var(--t1); }
+
+.cap-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 
 .cap-track { flex: 1; height: 2px; background: var(--s3); overflow: hidden; }
 
@@ -358,9 +394,13 @@ textarea::placeholder,
 
 
 /* ── 11. Buttons ───────────────────────────────────────── */
-.btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
 .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
   font-size: 14px;
   font-weight: 500;
   line-height: 1;
@@ -380,7 +420,22 @@ textarea::placeholder,
 
 .btn:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
 
-.output .btn { width: 100%; }
+.btn-sm { font-size: 13px; padding: 7px 12px; }
+
+.kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--t3);
+  border: 1px solid var(--bd);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  padding: 2px 6px;
+}
+
+.out-actions { display: flex; flex-direction: column; gap: 8px; }
+.out-btns { display: flex; gap: 8px; }
+.out-btns .btn { flex: 1; }
+.out-hint { font-size: 12px; line-height: 1.5; color: var(--t3); }
 
 
 /* ── 14. Revealed message ──────────────────────────────── */
@@ -412,6 +467,42 @@ textarea::placeholder,
   color: var(--t1);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.scramble { color: var(--t3); }
+
+.rev-content:not([hidden]) + .rev-file { border-top: 1px solid var(--bd); }
+
+.rev-file img {
+  display: block;
+  max-width: calc(100% - 28px);
+  max-height: 240px;
+  margin: 14px auto 0;
+  object-fit: contain;
+  background-color: var(--s1);
+  background-image: conic-gradient(var(--s3) 25%, transparent 0 50%, var(--s3) 0 75%, transparent 0);
+  background-size: 12px 12px;
+  outline: 1px solid var(--bd);
+}
+
+.rev-file-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.rev-file-name { flex: 1; min-width: 0; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rev-file-size { color: var(--t3); white-space: nowrap; }
+.rev-file-row .btn { font-family: var(--sans); }
+
+.rev-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 14px;
+  border-top: 1px solid var(--bd);
 }
 
 .status {
@@ -546,6 +637,10 @@ footer {
   .key-row .btn { flex: 1; margin: -1px 0 0; padding: 11px 12px; }
   .key-row .btn:nth-child(2) { border-radius: 0 0 0 var(--radius); }
   .key-row .btn:last-child { margin-left: -1px; border-radius: 0 0 var(--radius) 0; }
+}
+
+@media (hover: none) {
+  .kbd { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,11 +1,18 @@
 document.getElementById('encFile').addEventListener('change', e => loadEncodeFile(e.target.files[0]));
 document.getElementById('encBtn').addEventListener('click', encodeImage);
 document.getElementById('dlBtn').addEventListener('click', downloadPNG);
+document.getElementById('shareBtn').addEventListener('click', sharePNG);
 document.getElementById('msgInput').addEventListener('input', updateCap);
 document.getElementById('newKeyBtn').addEventListener('click', newKey);
 document.getElementById('copyKeyBtn').addEventListener('click', copyKey);
+document.getElementById('attachBtn').addEventListener('click', () => document.getElementById('attachFile').click());
+document.getElementById('attachFile').addEventListener('change', e => attachFile(e.target.files[0]));
+document.getElementById('fileChipX').addEventListener('click', clearAttachment);
 document.getElementById('encKey').value = generateKey();
 setupDrop('encZone', loadEncodeFile);
+
+let attachment = null;
+let encName    = '';
 
 
 function loadEncodeFile(file) {
@@ -18,14 +25,38 @@ function loadEncodeFile(file) {
     document.getElementById('encImg').src = url;
     document.getElementById('encPreview').classList.add('has-image');
     document.getElementById('encInfo').textContent =
-      `${file.name} · ${img.width}×${img.height} · ${(file.size / 1024).toFixed(1)} KB`;
+      `${file.name} · ${img.width}×${img.height} · ${formatBytes(file.size)}`;
     document.getElementById('encBtn').disabled = false;
-    document.getElementById('dlBtn').style.display = 'none';
+    document.getElementById('outActions').style.display = 'none';
     updateCap();
     log('encLog', `Loaded ${file.name} (${img.width}×${img.height}).`, 'nfo');
-    log('encLog', `Capacity ${capBytes(img).toLocaleString()} bytes`, '');
+    log('encLog', `Capacity ${formatBytes(capBytes(img))}`, '');
   };
   img.src = url;
+}
+
+
+async function attachFile(file) {
+  if (!file) return;
+  attachment = {
+    name:  Array.from(file.name).slice(-120).join(''),
+    type:  file.type.length < 128 && /^[\w.+-]+\/[\w.+-]+$/.test(file.type) ? file.type : 'application/octet-stream',
+    bytes: new Uint8Array(await file.arrayBuffer()),
+  };
+  document.getElementById('attachFile').value = '';
+  document.getElementById('fileChipName').textContent = attachment.name;
+  document.getElementById('fileChipSize').textContent = formatBytes(attachment.bytes.length);
+  document.getElementById('fileChip').hidden = false;
+  updateCap();
+  log('encLog', `Attached ${attachment.name} (${formatBytes(attachment.bytes.length)}).`, 'nfo');
+}
+
+function clearAttachment() {
+  if (!attachment) return;
+  attachment = null;
+  document.getElementById('fileChip').hidden = true;
+  updateCap();
+  log('encLog', 'Attachment removed.', 'nfo');
 }
 
 
@@ -47,19 +78,19 @@ function copyKey() {
 
 
 function capBytes(img) {
-  return Math.floor((img.width * img.height * 3) / 8) - OVERHEAD;
+  return Math.floor((img.width * img.height * 3) / 8) - OVERHEAD - PACK_BYTES;
 }
 
 function updateCap() {
   if (!encImg) return;
-  const used = new TextEncoder().encode(document.getElementById('msgInput').value).length;
-  const cap  = capBytes(encImg);
-  const pct  = Math.min((used / cap) * 100, 100);
+  const used = contentSize(document.getElementById('msgInput').value, attachment);
+  const cap  = Math.max(capBytes(encImg), 0);
+  const pct  = cap ? Math.min((used / cap) * 100, 100) : 100;
   document.getElementById('capFill').style.width = pct + '%';
   document.getElementById('capFill').className =
     'cap-fill' + (pct > 90 ? ' crit' : pct > 70 ? ' warn' : '');
   document.getElementById('capTxt').textContent =
-    `${used.toLocaleString()} / ${cap.toLocaleString()} bytes (${pct.toFixed(1)}%)`;
+    `${formatBytes(used)} / ${formatBytes(cap)} (${pct.toFixed(1)}%)`;
 }
 
 
@@ -69,32 +100,35 @@ async function encodeImage() {
     return log('encLog', 'Web Crypto unavailable. Open the site over https:// or localhost.', 'er');
 
   const msg      = document.getElementById('msgInput').value;
-  if (!msg.trim()) return log('encLog', 'Message is empty.', 'er');
+  if (!msg.trim() && !attachment) return log('encLog', 'Type a message or attach a file.', 'er');
 
   const keyBytes = parseKey(document.getElementById('encKey').value);
   if (!keyBytes) return log('encLog', 'Invalid key. Paste a 43-character key or press New Key.', 'er');
 
-  const msgBytes = new TextEncoder().encode(msg);
-  const cap      = capBytes(encImg);
-  if (msgBytes.length > cap)
-    return log('encLog', `Message too long: ${msgBytes.length} bytes vs ${cap} byte capacity.`, 'er');
+  const size = contentSize(msg, attachment);
+  const cap  = capBytes(encImg);
+  if (size > cap)
+    return log('encLog',
+      `${attachment ? 'Message and file need' : 'Message needs'} ${formatBytes(size)}, ` +
+      `this image holds ${formatBytes(Math.max(cap, 0))}. Use a bigger picture.`, 'er');
 
   const encBtn = document.getElementById('encBtn');
   encBtn.disabled = true;
 
   log('encLog', 'Encrypting and hiding message…', 'nfo');
   log('encLog', 'HKDF-SHA-256 → AES-256 key + 128-bit pattern seed', '');
+  if (attachment) log('encLog', `File ${attachment.name} · ${attachment.type} · ${formatBytes(attachment.bytes.length)}`, '');
 
   const { aesKey, seed } = await deriveVault(keyBytes);
-  const payload = await sealMessage(aesKey, msg);
+  const payload = await sealBytes(aesKey, packMessage(msg, attachment));
 
   // Flatten bytes to bits, MSB first
-  const bits = [];
-  for (const byte of payload)
-    for (let i = 7; i >= 0; i--) bits.push((byte >> i) & 1);
+  const bits = new Uint8Array(payload.length * 8);
+  for (let b = 0; b < payload.length; b++)
+    for (let i = 7; i >= 0; i--) bits[b * 8 + 7 - i] = (payload[b] >> i) & 1;
 
-  log('encLog', `${msgBytes.length} B plaintext → ${payload.length - LEN_BYTES - IV_BYTES} B AES-256-GCM ciphertext`, '');
-  log('encLog', `${payload.length} B payload → ${bits.length} bits`, '');
+  log('encLog', `${formatBytes(size)} content → ${formatBytes(payload.length - LEN_BYTES - IV_BYTES)} AES-256-GCM ciphertext`, '');
+  log('encLog', `${payload.length.toLocaleString()} B payload → ${bits.length.toLocaleString()} bits`, '');
   log('encLog', `Header bits ${bits.slice(0, 32).join('')}`, 'bin');
 
   const canvas = document.getElementById('encCanvas');
@@ -113,7 +147,7 @@ async function encodeImage() {
   log('encLog', `Scattering across ${total.toLocaleString()} RGB channels`, '');
 
   // Chunked to keep the browser responsive on large images
-  const CHUNK_SIZE = 8000;
+  const CHUNK_SIZE = 65536;
   let bitIndex = 0;
 
   function processChunk() {
@@ -129,9 +163,11 @@ async function encodeImage() {
       ctx.putImageData(imageData, 0, 0);
       canvas.toBlob(blob => {
         encBlob = blob;
-        log('encLog', `${bits.length} bits written`, '');
-        log('encLog', 'Message hidden. Download the PNG and send it as a file.', 'ok');
-        document.getElementById('dlBtn').style.display = '';
+        encName = outputName();
+        log('encLog', `${bits.length.toLocaleString()} bits written`, '');
+        log('encLog', 'Message hidden. Download or share the PNG as a file.', 'ok');
+        document.getElementById('shareBtn').hidden = !canShareFiles();
+        document.getElementById('outActions').style.display = '';
         document.getElementById('encImg').src = canvas.toDataURL('image/png');
         encBtn.disabled = false;
       }, 'image/png');
@@ -142,14 +178,33 @@ async function encodeImage() {
 }
 
 
-function downloadPNG() {
-  if (!encBlob) return;
+function outputName() {
   const d   = new Date();
   const pad = n => String(n).padStart(2, '0');
-  const a   = document.createElement('a');
+  return `IMG_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_` +
+         `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
+}
+
+function canShareFiles() {
+  return !!(navigator.canShare && encBlob &&
+    navigator.canShare({ files: [new File([encBlob], encName, { type: 'image/png' })] }));
+}
+
+function downloadPNG() {
+  if (!encBlob) return;
+  const a = document.createElement('a');
   a.href     = URL.createObjectURL(encBlob);
-  a.download = `IMG_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_` +
-               `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
+  a.download = encName;
   a.click();
   log('encLog', `Downloading ${a.download}`, 'nfo');
+}
+
+async function sharePNG() {
+  if (!encBlob) return;
+  try {
+    await navigator.share({ files: [new File([encBlob], encName, { type: 'image/png' })] });
+    log('encLog', `Shared ${encName}`, 'ok');
+  } catch (e) {
+    if (e.name !== 'AbortError') log('encLog', 'Sharing failed. Use Download PNG instead.', 'er');
+  }
 }

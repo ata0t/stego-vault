@@ -3,6 +3,7 @@ const LEN_BYTES = 4;
 const IV_BYTES  = 12;
 const TAG_BYTES = 16;
 const OVERHEAD  = LEN_BYTES + IV_BYTES + TAG_BYTES;
+const PACK_BYTES = 9;
 
 
 function toB64url(bytes) {
@@ -86,10 +87,55 @@ function slotToIndex(slot) {
 }
 
 
-async function sealMessage(aesKey, text) {
+function contentSize(text, file) {
+  const enc = new TextEncoder();
+  return enc.encode(text).length +
+    (file ? enc.encode(file.name).length + enc.encode(file.type).length + file.bytes.length : 0);
+}
+
+function packMessage(text, file) {
+  const enc  = new TextEncoder();
+  const body = enc.encode(text);
+  const name = enc.encode(file ? file.name : '');
+  const type = enc.encode(file ? file.type : '');
+  const data = file ? file.bytes : new Uint8Array(0);
+
+  const out  = new Uint8Array(PACK_BYTES + body.length + name.length + type.length + data.length);
+  const view = new DataView(out.buffer);
+  let at = 0;
+  out[at++] = 0;
+  out[at++] = 1;
+  view.setUint32(at, body.length);  at += 4;
+  out.set(body, at);                at += body.length;
+  view.setUint16(at, name.length);  at += 2;
+  out.set(name, at);                at += name.length;
+  out[at++] = type.length;
+  out.set(type, at);                at += type.length;
+  out.set(data, at);
+  return out;
+}
+
+function unpackMessage(bytes) {
+  const strict = new TextDecoder('utf-8', { fatal: true });
+  if (bytes[0] !== 0) return { text: strict.decode(bytes), file: null };
+  if (bytes[1] !== 1) throw new Error('Unsupported message format');
+
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let at = 2;
+  const textLen = view.getUint32(at);                                at += 4;
+  const text    = strict.decode(bytes.subarray(at, at + textLen));   at += textLen;
+  const nameLen = view.getUint16(at);                                at += 2;
+  const name    = strict.decode(bytes.subarray(at, at + nameLen));   at += nameLen;
+  const typeLen = bytes[at++];
+  const type    = strict.decode(bytes.subarray(at, at + typeLen));   at += typeLen;
+
+  return { text, file: nameLen ? { name, type, bytes: bytes.slice(at) } : null };
+}
+
+
+async function sealBytes(aesKey, bytes) {
   const iv     = crypto.getRandomValues(new Uint8Array(IV_BYTES));
-  const cipher = new Uint8Array(
-    await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, new TextEncoder().encode(text)));
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, bytes));
 
   const payload = new Uint8Array(LEN_BYTES + IV_BYTES + cipher.length);
   new DataView(payload.buffer).setUint32(0, cipher.length);
@@ -98,7 +144,6 @@ async function sealMessage(aesKey, text) {
   return payload;
 }
 
-async function openMessage(aesKey, iv, cipher) {
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, cipher);
-  return new TextDecoder('utf-8', { fatal: true }).decode(plain);
+async function openBytes(aesKey, iv, cipher) {
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, cipher));
 }

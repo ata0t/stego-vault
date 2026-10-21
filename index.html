@@ -52,7 +52,7 @@
           <div class="drop-zone" id="encZone">
             <!-- Transparent file input covers the whole zone -->
             <input type="file" id="encFile" accept="image/*" aria-label="Cover image">
-            <div class="dz-main">Drop an image here or <span>browse</span></div>
+            <div class="dz-main">Drop an image here, paste, or <span>browse</span></div>
             <div class="dz-hint">PNG, JPG or WebP · saved as lossless PNG</div>
           </div>
         </div>
@@ -61,6 +61,15 @@
         <div class="step">
           <div class="step-label"><span class="step-num">02</span>Secret message</div>
           <textarea id="msgInput" placeholder="Type the message to hide" aria-label="Secret message"></textarea>
+          <div class="attach-row">
+            <button class="btn btn-ghost btn-sm" id="attachBtn" type="button">Attach file</button>
+            <input type="file" id="attachFile" hidden>
+            <div class="file-chip" id="fileChip" hidden>
+              <span class="file-chip-name" id="fileChipName"></span>
+              <span class="file-chip-size" id="fileChipSize"></span>
+              <button class="file-chip-x" id="fileChipX" type="button" aria-label="Remove attachment">&times;</button>
+            </div>
+          </div>
           <div class="cap-row">
             <div class="cap-track">
               <div class="cap-fill" id="capFill"></div>
@@ -85,6 +94,7 @@
         <!-- Actions -->
         <div class="btn-row">
           <button class="btn btn-primary" id="encBtn" disabled>Encrypt &amp; hide</button>
+          <span class="kbd" aria-hidden="true">Ctrl ↵</span>
         </div>
 
       </div>
@@ -92,7 +102,13 @@
       <aside class="output">
         <div class="activity">
           <div class="status" aria-live="polite">Add a cover image, a message and a key.</div>
-          <button class="btn btn-primary" id="dlBtn" style="display:none">Download PNG</button>
+          <div class="out-actions" id="outActions" style="display:none">
+            <div class="out-btns">
+              <button class="btn btn-primary" id="dlBtn">Download PNG</button>
+              <button class="btn btn-ghost" id="shareBtn" hidden>Share</button>
+            </div>
+            <div class="out-hint">Send it as a file or document. Apps that compress photos destroy the hidden message.</div>
+          </div>
         </div>
 
         <div class="preview-box" id="encPreview">
@@ -132,7 +148,7 @@
           <div class="step-label"><span class="step-num">01</span>Encoded PNG</div>
           <div class="drop-zone" id="decZone">
             <input type="file" id="decFile" accept="image/png" aria-label="Encoded PNG">
-            <div class="dz-main">Drop the PNG here or <span>browse</span></div>
+            <div class="dz-main">Drop the PNG here, paste, or <span>browse</span></div>
             <div class="dz-hint">JPEG compression destroys LSB data — PNG files only</div>
           </div>
         </div>
@@ -146,6 +162,7 @@
         <!-- Action -->
         <div class="btn-row">
           <button class="btn btn-primary" id="decBtn" disabled>Decrypt</button>
+          <span class="kbd" aria-hidden="true">Ctrl ↵</span>
         </div>
 
       </div>
@@ -158,6 +175,17 @@
           <div class="revealed" id="revealed">
             <div class="rev-label">Decrypted message</div>
             <div class="rev-content" id="revContent"></div>
+            <div class="rev-file" id="revFile" hidden>
+              <img id="revFileImg" alt="Hidden image" hidden>
+              <div class="rev-file-row">
+                <span class="rev-file-name" id="revFileName"></span>
+                <span class="rev-file-size" id="revFileSize"></span>
+                <a class="btn btn-ghost btn-sm" id="revFileLink">Download</a>
+              </div>
+            </div>
+            <div class="rev-actions">
+              <button class="btn btn-ghost btn-sm" id="replyBtn">Reply</button>
+            </div>
           </div>
         </div>
 

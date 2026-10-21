@@ -1,6 +1,9 @@
 document.getElementById('decFile').addEventListener('change', e => loadDecodeFile(e.target.files[0]));
 document.getElementById('decBtn').addEventListener('click', decodeImage);
+document.getElementById('replyBtn').addEventListener('click', reply);
 setupDrop('decZone', loadDecodeFile);
+
+let revUrl = null;
 
 
 function loadDecodeFile(file) {
@@ -73,17 +76,57 @@ async function decodeImage() {
 
   log('decLog', `${(payloadLen * 8).toLocaleString()} scattered bits gathered`, '');
 
-  let message;
+  let result;
   try {
-    message = await openMessage(aesKey, payload.slice(LEN_BYTES, LEN_BYTES + IV_BYTES), payload.slice(LEN_BYTES + IV_BYTES));
+    result = unpackMessage(await openBytes(aesKey, payload.slice(LEN_BYTES, LEN_BYTES + IV_BYTES), payload.slice(LEN_BYTES + IV_BYTES)));
   } catch {
     log('decLog', 'Wrong key, or this image was modified or recompressed.', 'er');
     return;
   }
 
-  log('decLog', `AES-256-GCM tag verified · ${(cipherLen - TAG_BYTES).toLocaleString()} B`, '');
-  log('decLog', 'Message decrypted and verified.', 'ok');
+  log('decLog', `AES-256-GCM tag verified · ${formatBytes(cipherLen - TAG_BYTES)}`, '');
+  if (result.file) log('decLog', `File ${result.file.name} · ${result.file.type} · ${formatBytes(result.file.bytes.length)}`, '');
+  log('decLog', result.file ? 'Message and file decrypted and verified.' : 'Message decrypted and verified.', 'ok');
 
-  document.getElementById('revContent').textContent = message;
+  showResult(result);
+}
+
+
+function showResult({ text, file }) {
+  const content = document.getElementById('revContent');
+  const fileImg = document.getElementById('revFileImg');
+  if (revUrl) URL.revokeObjectURL(revUrl);
+  revUrl = null;
+
+  content.hidden = !text;
+  document.getElementById('revFile').hidden = !file;
+  fileImg.hidden = true;
+
+  if (file) {
+    revUrl = URL.createObjectURL(new Blob([file.bytes], { type: file.type }));
+    const link = document.getElementById('revFileLink');
+    link.href     = revUrl;
+    link.download = file.name;
+    document.getElementById('revFileName').textContent = file.name;
+    document.getElementById('revFileSize').textContent = formatBytes(file.bytes.length);
+    if (/^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(file.type)) {
+      fileImg.src    = revUrl;
+      fileImg.hidden = false;
+    }
+  }
+
   document.getElementById('revealed').className = 'revealed show';
+  if (text) scrambleIn(content, text);
+}
+
+
+function reply() {
+  document.getElementById('encKey').value = document.getElementById('decKey').value.trim();
+  document.querySelector('[data-tab=encode]').click();
+  clearAttachment();
+  const input = document.getElementById('msgInput');
+  input.value = '';
+  updateCap();
+  input.focus();
+  log('encLog', encImg ? 'Replying with the same key.' : 'Replying with the same key. Add a cover image.', 'nfo');
 }
