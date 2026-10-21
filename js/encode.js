@@ -16,14 +16,14 @@ function loadEncodeFile(file) {
     encImg  = img;
     encBlob = null;
     document.getElementById('encImg').src = url;
-    document.getElementById('encPreview').style.display = 'block';
+    document.getElementById('encPreview').classList.add('has-image');
     document.getElementById('encInfo').textContent =
       `${file.name} · ${img.width}×${img.height} · ${(file.size / 1024).toFixed(1)} KB`;
     document.getElementById('encBtn').disabled = false;
     document.getElementById('dlBtn').style.display = 'none';
     updateCap();
-    log('encLog', `Loaded: ${file.name} (${img.width}×${img.height})`, 'nfo');
-    log('encLog', `Capacity: ${capBytes(img).toLocaleString()} bytes available`, '');
+    log('encLog', `Loaded ${file.name} (${img.width}×${img.height}).`, 'nfo');
+    log('encLog', `Capacity ${capBytes(img).toLocaleString()} bytes`, '');
   };
   img.src = url;
 }
@@ -31,14 +31,14 @@ function loadEncodeFile(file) {
 
 function newKey() {
   document.getElementById('encKey').value = generateKey();
-  log('encLog', 'New 256-bit key generated. Share it with your friend privately.', 'nfo');
+  log('encLog', 'New 256-bit key generated.', 'nfo');
 }
 
 function copyKey() {
   const input    = document.getElementById('encKey');
   const fallback = () => {
     input.select();
-    log('encLog', 'Clipboard blocked. Key selected, press Ctrl+C to copy.', '');
+    log('encLog', 'Clipboard blocked. Key selected, press Ctrl+C to copy.', 'nfo');
   };
   if (!navigator.clipboard) return fallback();
   navigator.clipboard.writeText(input.value)
@@ -82,8 +82,8 @@ async function encodeImage() {
   const encBtn = document.getElementById('encBtn');
   encBtn.disabled = true;
 
-  log('encLog', '---', '');
-  log('encLog', 'HKDF-SHA-256: key → AES-256 key + pattern seed', 'nfo');
+  log('encLog', 'Encrypting and hiding message…', 'nfo');
+  log('encLog', 'HKDF-SHA-256 → AES-256 key + 128-bit pattern seed', '');
 
   const { aesKey, seed } = await deriveVault(keyBytes);
   const payload = await sealMessage(aesKey, msg);
@@ -93,9 +93,9 @@ async function encodeImage() {
   for (const byte of payload)
     for (let i = 7; i >= 0; i--) bits.push((byte >> i) & 1);
 
-  log('encLog', `${msgBytes.length} bytes → ${payload.length - LEN_BYTES - IV_BYTES} bytes AES-256-GCM ciphertext`, 'nfo');
-  log('encLog', `${payload.length} byte payload → ${bits.length} bits to inject`, '');
-  log('encLog', `Sample: ${bits.slice(0, 32).join('')}...`, 'bin');
+  log('encLog', `${msgBytes.length} B plaintext → ${payload.length - LEN_BYTES - IV_BYTES} B AES-256-GCM ciphertext`, '');
+  log('encLog', `${payload.length} B payload → ${bits.length} bits`, '');
+  log('encLog', `Header bits ${bits.slice(0, 32).join('')}`, 'bin');
 
   const canvas = document.getElementById('encCanvas');
   canvas.width  = encImg.width;
@@ -110,12 +110,11 @@ async function encodeImage() {
   const total = canvas.width * canvas.height * 3;
   const slots = pickSlots(seed, total, bits.length);
 
-  log('encLog', `Scattering bits across ${total.toLocaleString()} RGB channels by key pattern...`, '');
+  log('encLog', `Scattering across ${total.toLocaleString()} RGB channels`, '');
 
   // Chunked to keep the browser responsive on large images
   const CHUNK_SIZE = 8000;
   let bitIndex = 0;
-  let lastLoggedPct = -1;
 
   function processChunk() {
     const end = Math.min(bitIndex + CHUNK_SIZE, bits.length);
@@ -124,21 +123,14 @@ async function encodeImage() {
       px[i] = (px[i] & 0xFE) | bits[bitIndex]; // 0xFE clears LSB
     }
 
-    const pct = Math.floor((bitIndex / bits.length) * 100);
-    if (pct !== lastLoggedPct && pct % 25 === 0) {
-      lastLoggedPct = pct;
-      const noise = Array.from({ length: 16 }, () => (Math.random() > 0.5 ? '1' : '0')).join('');
-      log('encLog', `[${pct}%] ${noise}`, 'bin');
-    }
-
     if (bitIndex < bits.length) {
       setTimeout(processChunk, 0);
     } else {
       ctx.putImageData(imageData, 0, 0);
       canvas.toBlob(blob => {
         encBlob = blob;
-        log('encLog', `${bits.length} bits written to key-chosen channels.`, 'ok');
-        log('encLog', 'Output PNG ready. Only this key can open it.', 'ok');
+        log('encLog', `${bits.length} bits written`, '');
+        log('encLog', 'Message hidden. Download the PNG and send it as a file.', 'ok');
         document.getElementById('dlBtn').style.display = '';
         document.getElementById('encImg').src = canvas.toDataURL('image/png');
         encBtn.disabled = false;
@@ -159,5 +151,5 @@ function downloadPNG() {
   a.download = `IMG_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_` +
                `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
   a.click();
-  log('encLog', 'Download started.', 'nfo');
+  log('encLog', `Downloading ${a.download}`, 'nfo');
 }

@@ -10,12 +10,12 @@ function loadDecodeFile(file) {
   img.onload = () => {
     decImgEl = img;
     document.getElementById('decImg').src = url;
-    document.getElementById('decPreview').style.display = 'block';
+    document.getElementById('decPreview').classList.add('has-image');
     document.getElementById('decInfo').textContent = `${file.name} · ${img.width}×${img.height}`;
     document.getElementById('decBtn').disabled = false;
     document.getElementById('revealed').className = 'revealed';
-    log('decLog', `Loaded: ${file.name} (${img.width}×${img.height})`, 'nfo');
-    log('decLog', `Ready to scan ${(img.width * img.height).toLocaleString()} pixels.`, '');
+    log('decLog', `Loaded ${file.name} (${img.width}×${img.height}). Enter the key to decrypt.`, 'nfo');
+    log('decLog', `${(img.width * img.height).toLocaleString()} pixels`, '');
   };
   img.src = url;
 }
@@ -38,8 +38,8 @@ async function decodeImage() {
   if (!keyBytes) return log('decLog', 'Invalid key. Paste the 43-character key you were given.', 'er');
 
   document.getElementById('revealed').className = 'revealed';
-  log('decLog', '---', '');
-  log('decLog', 'HKDF-SHA-256: key → AES-256 key + pattern seed', 'nfo');
+  log('decLog', 'Decrypting…', 'nfo');
+  log('decLog', 'HKDF-SHA-256 → AES-256 key + 128-bit pattern seed', '');
 
   const { aesKey, seed } = await deriveVault(keyBytes);
 
@@ -54,14 +54,14 @@ async function decodeImage() {
   const total    = canvas.width * canvas.height * 3;
   const maxBytes = Math.floor(total / 8);
 
-  log('decLog', `Channels: ${total.toLocaleString()} RGB`, '');
+  log('decLog', `${total.toLocaleString()} RGB channels`, '');
 
   if (maxBytes < OVERHEAD) return log('decLog', 'Image is too small to hold a message.', 'er');
 
   const headSlots = pickSlots(seed, total, LEN_BYTES * 8);
   const cipherLen = new DataView(readBytes(px, headSlots, LEN_BYTES).buffer).getUint32(0);
 
-  log('decLog', `Pattern sample: ${Array.from(headSlots, s => px[slotToIndex(s)] & 1).join('')}...`, 'bin');
+  log('decLog', `Header bits ${Array.from(headSlots, s => px[slotToIndex(s)] & 1).join('')}`, 'bin');
 
   if (cipherLen < TAG_BYTES || LEN_BYTES + IV_BYTES + cipherLen > maxBytes) {
     log('decLog', 'Wrong key, or this image has no hidden message.', 'er');
@@ -71,7 +71,7 @@ async function decodeImage() {
   const payloadLen = LEN_BYTES + IV_BYTES + cipherLen;
   const payload    = readBytes(px, pickSlots(seed, total, payloadLen * 8), payloadLen);
 
-  log('decLog', `Gathered ${(payloadLen * 8).toLocaleString()} scattered bits.`, '');
+  log('decLog', `${(payloadLen * 8).toLocaleString()} scattered bits gathered`, '');
 
   let message;
   try {
@@ -81,7 +81,8 @@ async function decodeImage() {
     return;
   }
 
-  log('decLog', `AES-256-GCM tag verified. ${(cipherLen - TAG_BYTES).toLocaleString()} bytes decrypted.`, 'ok');
+  log('decLog', `AES-256-GCM tag verified · ${(cipherLen - TAG_BYTES).toLocaleString()} B`, '');
+  log('decLog', 'Message decrypted and verified.', 'ok');
 
   document.getElementById('revContent').textContent = message;
   document.getElementById('revealed').className = 'revealed show';

@@ -29,59 +29,22 @@ function setupDrop(zoneId, handler) {
 }
 
 
-// Terminal logger — cls: 'ok' | 'er' | 'nfo' | 'bin' | ''
 function log(id, msg, cls) {
-  const body = document.getElementById(id);
-  const oldCursor = body.querySelector('.cursor');
-  if (oldCursor) oldCursor.remove();
+  const list = document.getElementById(id);
+  const row  = document.createElement('li');
+  const time = document.createElement('time');
+  const text = document.createElement('span');
 
-  const line = document.createElement('div');
-  line.className = 'll';
-  line.innerHTML = `<span class="lp">$</span><span class="lm ${cls}">${escHtml(msg)}</span>`;
-  body.appendChild(line);
+  row.className    = `log-row ${cls}`;
+  time.textContent = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  text.textContent = msg;
+  row.append(time, text);
+  list.appendChild(row);
+  list.scrollTop = list.scrollHeight;
 
-  const cursor = document.createElement('span');
-  cursor.className = 'cursor';
-  body.appendChild(cursor);
-  body.scrollTop = body.scrollHeight;
-}
-
-function escHtml(s) {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-
-// Pixel visualisation canvas — appended below the encode terminal
-(function buildPixelVis() {
-  const canvas = document.createElement('canvas');
-  canvas.id = 'visCanvas';
-  canvas.width = 200;
-  canvas.height = 36;
-
-  const encodeTerm = document.querySelector('#panel-encode .term');
-  if (encodeTerm) encodeTerm.appendChild(canvas);
-
-  const ctx = canvas.getContext('2d');
-
-  function drawFrame() {
-    ctx.fillStyle = 'oklch(10% 0.006 252)';
-    ctx.fillRect(0, 0, 200, 36);
-    for (let x = 0; x < 50; x++) {
-      const active = Math.random() > 0.6;
-      const l = active ? 0.28 + Math.random() * 0.22 : 0.04 + Math.random() * 0.06;
-      const g = Math.min(255, Math.floor(l * 255 * (active ? 1.3 : 0.6)));
-      const r = Math.min(255, Math.floor(l * 255 * 0.4));
-      const b = Math.min(255, Math.floor(l * 255 * 0.6));
-      ctx.fillStyle = `rgb(${r},${g},${b})`;
-      ctx.fillRect(x * 4, 0, 3, 35);
-    }
-    requestAnimationFrame(drawFrame);
+  if (cls === 'ok' || cls === 'er' || cls === 'nfo') {
+    const status = list.closest('.output').querySelector('.status');
+    status.textContent  = msg;
+    status.dataset.kind = cls;
   }
-  drawFrame();
-})();
-
-
-setTimeout(() => {
-  log('encLog', 'System ready.', '');
-  log('decLog', 'System ready.', '');
-}, 350);
+}
