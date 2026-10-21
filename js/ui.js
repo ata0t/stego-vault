@@ -51,22 +51,6 @@ function escHtml(s) {
 }
 
 
-// Bit-stream pulse animation on the How It Works tab
-function animateBits() {
-  const el = document.getElementById('bitStreamEl');
-  if (!el) return;
-  el.querySelectorAll('span.b1, span.b0').forEach((span, i) => {
-    setTimeout(() => {
-      const orig = span.classList.contains('b1') ? 'var(--ac)' : 'var(--t3)';
-      span.style.color = 'var(--t1)';
-      setTimeout(() => { span.style.color = orig; }, 260);
-    }, i * 52);
-  });
-}
-animateBits();
-setInterval(animateBits, 5500);
-
-
 // Pixel visualisation canvas — appended below the encode terminal
 (function buildPixelVis() {
   const canvas = document.createElement('canvas');
