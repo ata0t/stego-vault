@@ -19,13 +19,6 @@ function loadDecodeFile(file) {
     document.getElementById('revealed').className = 'revealed';
     log('decLog', `Loaded ${file.name} (${img.width}×${img.height}). Enter the key to decrypt.`, 'nfo');
     log('decLog', `${(img.width * img.height).toLocaleString()} pixels`, '');
-
-    const c = document.getElementById('decCanvas');
-    c.width = img.width;
-    c.height = img.height;
-    const cx = c.getContext('2d');
-    cx.drawImage(img, 0, 0);
-    runDetect('dec', cx.getImageData(0, 0, c.width, c.height).data);
   };
   img.src = url;
 }

@@ -168,7 +168,6 @@ async function encodeImage() {
         encName = outputName();
         log('encLog', `${bits.length.toLocaleString()} bits written (LSB matching)`, '');
         log('encLog', 'Message hidden. Download or share the PNG as a file.', 'ok');
-        runDetect('enc', px);
         document.getElementById('shareBtn').hidden = !canShareFiles();
         document.getElementById('outActions').style.display = '';
         document.getElementById('encImg').src = canvas.toDataURL('image/png');

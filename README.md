@@ -65,8 +65,6 @@ The bar under the message box shows how much space you're using.
 4. **LSB matching.** When a chosen channel's low bit needs to change, its value is nudged up or down by 1 at random, rather than the low bit being forced. This avoids the statistical fingerprint that the classic chi-square (pairs-of-values) attack looks for, so that attack doesn't flag the picture.
 5. **Lossless output.** The result is saved as a PNG, which keeps every pixel exactly as written.
 
-**Detectability meter.** Both tabs show a 0–100 "detectability" score for the picture, measured by running that chi-square attack right in your browser. You can also drop any PNG into the Decode tab to test it. Note that this attack targets classic LSB hiding; detecting LSB matching needs much more advanced tools, so a low score here is reassuring but not a guarantee.
-
 Someone with advanced forensic tools might still suspect a picture contains hidden data, but they can't read it without the key.
 
 ## Shortcuts

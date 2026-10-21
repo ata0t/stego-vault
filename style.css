@@ -437,39 +437,6 @@ textarea::placeholder,
 .out-btns .btn { flex: 1; }
 .out-hint { font-size: 12px; line-height: 1.5; color: var(--t3); }
 
-.detect {
-  border: 1px solid var(--bd);
-  border-radius: var(--radius);
-  background: var(--s1);
-  padding: 12px 14px;
-}
-
-.detect-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--t1);
-}
-
-.detect-head span:last-child { font-family: var(--mono); font-size: 12px; color: var(--t2); font-variant-numeric: tabular-nums; }
-
-.detect-track { height: 4px; margin: 10px 0 8px; background: var(--s3); border-radius: 2px; overflow: hidden; }
-
-.detect-fill {
-  height: 100%;
-  width: 0%;
-  background: var(--ac);
-  border-radius: 2px;
-  transition: width 0.3s var(--ease), background 0.2s;
-}
-
-.detect-fill.warn { background: var(--warn); }
-.detect-fill.crit { background: var(--danger); }
-
-.detect-note { font-size: 12px; line-height: 1.5; color: var(--t3); }
-
 
 /* ── 14. Revealed message ──────────────────────────────── */
 .revealed {
