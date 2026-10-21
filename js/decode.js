@@ -21,11 +21,27 @@ function loadDecodeFile(file) {
 }
 
 
-function decodeImage() {
-  if (!decImgEl) return;
+function readBytes(px, slots, count) {
+  const bytes = new Uint8Array(count);
+  for (let i = 0; i < count * 8; i++)
+    bytes[i >> 3] = (bytes[i >> 3] << 1) | (px[slotToIndex(slots[i])] & 1);
+  return bytes;
+}
 
+
+async function decodeImage() {
+  if (!decImgEl) return;
+  if (!crypto.subtle)
+    return log('decLog', 'Web Crypto unavailable. Open the site over https:// or localhost.', 'er');
+
+  const keyBytes = parseKey(document.getElementById('decKey').value);
+  if (!keyBytes) return log('decLog', 'Invalid key. Paste the 43-character key you were given.', 'er');
+
+  document.getElementById('revealed').className = 'revealed';
   log('decLog', '---', '');
-  log('decLog', 'Extracting LSBs from all channels...', 'nfo');
+  log('decLog', 'HKDF-SHA-256: key → AES-256 key + pattern seed', 'nfo');
+
+  const { aesKey, seed } = await deriveVault(keyBytes);
 
   const canvas  = document.getElementById('decCanvas');
   canvas.width  = decImgEl.width;
@@ -35,47 +51,37 @@ function decodeImage() {
 
   // Flat pixel array: [R, G, B, A,  R, G, B, A, ...]
   const px = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  const total    = canvas.width * canvas.height * 3;
+  const maxBytes = Math.floor(total / 8);
 
-  log('decLog', `Channels: ${px.length.toLocaleString()}`, '');
-  log('decLog', `LSB sample: ${Array.from(px.slice(0, 32)).map(v => v & 1).join('')}...`, 'bin');
+  log('decLog', `Channels: ${total.toLocaleString()} RGB`, '');
 
-  const recoveredBytes = [];
-  let nullByteRun  = 0;
-  let delimiterFound = false;
+  if (maxBytes < OVERHEAD) return log('decLog', 'Image is too small to hold a message.', 'er');
 
-  for (let i = 0; i + 7 < px.length; i += 8) {
-    let byte = 0;
-    for (let bit = 0; bit < 8; bit++) byte = (byte << 1) | (px[i + bit] & 1);
+  const headSlots = pickSlots(seed, total, LEN_BYTES * 8);
+  const cipherLen = new DataView(readBytes(px, headSlots, LEN_BYTES).buffer).getUint32(0);
 
-    recoveredBytes.push(byte);
+  log('decLog', `Pattern sample: ${Array.from(headSlots, s => px[slotToIndex(s)] & 1).join('')}...`, 'bin');
 
-    if (byte === 0) {
-      if (++nullByteRun >= 3) { delimiterFound = true; break; }
-    } else {
-      nullByteRun = 0;
-    }
-
-    if (recoveredBytes.length > 10 * 1024 * 1024) break; // safety cap for images with no message
-  }
-
-  log('decLog', `Scanned ${recoveredBytes.length.toLocaleString()} bytes.`, '');
-
-  if (!delimiterFound) {
-    log('decLog', 'No hidden message found.', 'er');
-    log('decLog', 'Ensure this PNG was encoded with StegoVault.', '');
+  if (cipherLen < TAG_BYTES || LEN_BYTES + IV_BYTES + cipherLen > maxBytes) {
+    log('decLog', 'Wrong key, or this image has no hidden message.', 'er');
     return;
   }
 
-  // Strip the 3 trailing null delimiter bytes before decoding
-  const messageBytes = new Uint8Array(recoveredBytes.slice(0, recoveredBytes.length - 3));
-  const message      = new TextDecoder('utf-8', { fatal: false }).decode(messageBytes);
+  const payloadLen = LEN_BYTES + IV_BYTES + cipherLen;
+  const payload    = readBytes(px, pickSlots(seed, total, payloadLen * 8), payloadLen);
 
-  if (!message.trim()) {
-    log('decLog', 'Delimiter found but message is empty or unreadable.', 'er');
+  log('decLog', `Gathered ${(payloadLen * 8).toLocaleString()} scattered bits.`, '');
+
+  let message;
+  try {
+    message = await openMessage(aesKey, payload.slice(LEN_BYTES, LEN_BYTES + IV_BYTES), payload.slice(LEN_BYTES + IV_BYTES));
+  } catch {
+    log('decLog', 'Wrong key, or this image was modified or recompressed.', 'er');
     return;
   }
 
-  log('decLog', `Delimiter at byte ${recoveredBytes.length}. ${messageBytes.length} bytes recovered.`, 'ok');
+  log('decLog', `AES-256-GCM tag verified. ${(cipherLen - TAG_BYTES).toLocaleString()} bytes decrypted.`, 'ok');
 
   document.getElementById('revContent').textContent = message;
   document.getElementById('revealed').className = 'revealed show';

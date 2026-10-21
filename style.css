@@ -269,6 +269,29 @@ textarea::placeholder { color: var(--t3); }
 
 .cap-txt { font-size: 10px; color: var(--t3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
+.key-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.key-input {
+  flex: 1 1 340px;
+  min-width: 0;
+  width: 100%;
+  background: var(--s1);
+  border: 1px solid var(--bd);
+  border-radius: 7px;
+  color: var(--ac);
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  padding: 10px 14px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.key-input:focus { border-color: var(--ac); }
+.key-input::placeholder { color: var(--t3); }
+
+.key-hint { font-size: 10px; color: var(--t3); margin-top: 8px; font-family: system-ui, sans-serif; line-height: 1.6; }
+
 
 /* ── 11. Buttons ───────────────────────────────────────── */
 .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }

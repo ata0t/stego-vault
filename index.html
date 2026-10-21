@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StegoVault — LSB Steganography</title>
+  <title>StegoVault — Encrypted LSB Steganography</title>
 
   <!-- Monospace font for the terminal / code aesthetic -->
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -20,7 +20,7 @@
     <div class="wordmark">
       <div class="wordmark-dot"></div>
       StegoVault
-      <span class="wordmark-sub">v1.0</span>
+      <span class="wordmark-sub">v2.0</span>
     </div>
   </header>
 
@@ -95,6 +95,19 @@
       </div>
     </div>
 
+    <div class="step">
+      <div class="step-label">3 — Encryption key</div>
+      <div class="key-row">
+        <input type="text" id="encKey" class="key-input" spellcheck="false" autocomplete="off" aria-label="Encryption key">
+        <button class="btn btn-ghost" id="newKeyBtn">New Key</button>
+        <button class="btn btn-ghost" id="copyKeyBtn">Copy</button>
+      </div>
+      <div class="key-hint">
+        Send this key to your friend through a different app than the picture.
+        To keep chatting with the same key, paste it here instead of making a new one.
+      </div>
+    </div>
+
     <!-- Actions -->
     <div class="btn-row">
       <button class="btn btn-primary" id="encBtn" disabled>Hide Message</button>
@@ -154,9 +167,15 @@
       </div>
     </div>
 
+    <div class="step">
+      <div class="step-label">2 — Enter key</div>
+      <input type="text" id="decKey" class="key-input" placeholder="Paste the 43-character key" spellcheck="false" autocomplete="off" aria-label="Decryption key">
+      <div class="key-hint">Without the exact key, the hidden bits can't be located or decrypted.</div>
+    </div>
+
     <!-- Action -->
     <div class="btn-row">
-      <button class="btn btn-primary" id="decBtn" disabled>Extract Message</button>
+      <button class="btn btn-primary" id="decBtn" disabled>Decrypt Message</button>
     </div>
 
     <!-- Terminal log -->
@@ -174,7 +193,7 @@
         </div>
         <div class="ll">
           <span class="lp">$</span>
-          <span class="lm">Load a PNG to scan for hidden data.</span>
+          <span class="lm">Load a PNG and enter its key.</span>
         </div>
         <span class="cursor"></span>
       </div>
@@ -217,8 +236,10 @@
     <div class="hiw-section">
       <h3>Encoding "H" — step by step</h3>
       <p>
-        ASCII "H" = 72 = <code>01001000</code> in binary. These 8 bits
-        are injected one-per-channel across two pixels.
+        ASCII "H" = 72 = <code>01001000</code> in binary. In the real
+        encoder the text is encrypted first, then every bit is injected
+        into a Red, Green or Blue channel picked by the key. Alpha is
+        never touched.
       </p>
 
       <!-- Animated bit stream (ui.js pulses these spans) -->
@@ -252,7 +273,7 @@
               R &larr; <span style="color:var(--ac)">0</span> &nbsp;(200&rarr;200)<br>
               G &larr; <span style="color:var(--danger)">1</span> &nbsp;(140&rarr;141)<br>
               B &larr; <span style="color:var(--danger)">0</span> &nbsp;(85&rarr;84)<br>
-              A &larr; <span style="color:var(--danger)">0</span> &nbsp;(255&rarr;254)
+              A &nbsp;&nbsp;untouched (255)
             </div>
           </div>
           <div class="step-lbl">process</div>
@@ -268,7 +289,7 @@
             <span class="ch r">R: 110010<span class="lsb-hi">0</span></span>
             <span class="ch g">G: 100011<span class="lsb-hi changed">1</span></span>
             <span class="ch b">B: 010101<span class="lsb-hi changed">0</span></span>
-            <span class="ch a">A: 111111<span class="lsb-hi changed">0</span></span>
+            <span class="ch a">A: 1111111<strong>1</strong></span>
           </div>
           <div class="step-lbl">after</div>
         </div>
@@ -284,19 +305,70 @@
 
     <hr class="sep">
 
-    <!-- Section 3: Delimiter -->
     <div class="hiw-section">
-      <h3>End-of-message delimiter</h3>
+      <h3>The secret key</h3>
       <p>
-        StegoVault appends <strong>3 consecutive null bytes</strong>
-        (24 zero bits) after the message payload. During decoding, LSBs
-        are extracted channel-by-channel and grouped into 8-bit bytes.
-        When three consecutive zero bytes are detected, reading stops and
-        everything preceding them is decoded as UTF-8 text.
+        Every message is locked with a <strong>256-bit key</strong>: 32
+        random bytes from the browser's secure generator, shown as a
+        43-character code. Anyone can open this website and download the
+        picture, but without the key they cannot find or read the message.
+        The security comes from the key, not from hiding how StegoVault
+        works.
       </p>
-      <div class="bitbox" style="letter-spacing:3px;font-size:12px">
-        <span style="color:var(--t2)">...message data... &nbsp;</span><span style="color:var(--danger)">00000000 00000000 00000000</span><span style="color:var(--t3)"> &larr; stop</span>
+      <p>
+        The key is never stored in the image. <strong>HKDF-SHA-256</strong>
+        stretches it into two independent secrets: an AES encryption key
+        and a seed for the scatter pattern.
+      </p>
+      <div class="formula-box">HKDF(key) &rarr; AES-256 key + 128-bit pattern seed</div>
+    </div>
+
+    <hr class="sep">
+
+    <div class="hiw-section">
+      <h3>AES-256-GCM encryption</h3>
+      <p>
+        The message is encrypted with <strong>AES-256-GCM</strong> using a
+        fresh random 12-byte IV, so the same key can be reused for a whole
+        conversation. GCM adds a 16-byte authentication tag: if the key is
+        wrong or a single hidden bit was changed, decryption refuses
+        instead of showing garbage. The first 4 bytes store the ciphertext
+        length so the decoder knows how many bits to collect.
+      </p>
+      <div class="bitbox" style="letter-spacing:2px;font-size:12px">
+        <span style="color:var(--info)">[length 4B]</span> <span style="color:var(--warn)">[IV 12B]</span> <span style="color:var(--ac)">[ciphertext]</span> <span style="color:var(--danger)">[tag 16B]</span>
       </div>
+    </div>
+
+    <hr class="sep">
+
+    <div class="hiw-section">
+      <h3>Key-driven scatter pattern</h3>
+      <p>
+        Instead of writing bits in order from the first pixel, StegoVault
+        numbers every Red, Green and Blue channel in the image. The pattern
+        seed drives a deterministic random generator and a
+        <strong>Fisher&ndash;Yates shuffle</strong> that decides which
+        channel receives each bit. The same key on the same image always
+        produces the same order, so your friend's browser finds every bit
+        again. Without the key, the positions are unpredictable.
+      </p>
+      <div class="bitbox" style="letter-spacing:1px;font-size:12px">
+        <span style="color:var(--t2)">bit 0 &rarr; pixel 812,331 G &nbsp; bit 1 &rarr; pixel 4,902 R &nbsp; bit 2 &rarr; pixel 1,377,050 B &nbsp;...</span>
+      </div>
+    </div>
+
+    <hr class="sep">
+
+    <div class="hiw-section">
+      <h3>Sending it safely</h3>
+      <p>
+        Share the key once, in person or through a different app than the
+        pictures. Send the PNG <strong>as a file</strong>, for example as a
+        document or email attachment. Chat apps that recompress photos
+        destroy the hidden bits, and the decoder will report a modified
+        image.
+      </p>
     </div>
 
     <hr class="sep">
@@ -304,12 +376,13 @@
     <!-- Section 4: Capacity -->
     <div class="hiw-section">
       <h3>Capacity</h3>
-      <p>For a W &times; H RGBA image:</p>
-      <div class="formula-box">capacity = &lfloor;(W &times; H &times; 4) &divide; 8&rfloor; &minus; 3 bytes</div>
+      <p>For a W &times; H image:</p>
+      <div class="formula-box">capacity = &lfloor;(W &times; H &times; 3) &divide; 8&rfloor; &minus; 32 bytes</div>
       <p style="margin-top:12px">
-        A <strong>1920&times;1080</strong> image holds 1,036,797 bytes
-        (~1 MB) of hidden text. A 100&times;100 image stores ~4,997 bytes.
-        Every pixel contributes 4 bits regardless of its color value.
+        A <strong>1920&times;1080</strong> image holds 777,568 bytes
+        (~777 KB) of hidden text. A 100&times;100 image stores 3,718 bytes.
+        Every pixel contributes 3 bits (R, G, B), and 32 bytes are reserved
+        for the length, IV and authentication tag.
       </p>
     </div>
 
@@ -351,7 +424,7 @@
   <!-- ── Footer ───────────────────────────────────────── -->
   <footer>
     <span>StegoVault &mdash; all processing is local, no data transmitted</span>
-    <span>HTML5 Canvas API &middot; zero dependencies</span>
+    <span>HTML5 Canvas &middot; Web Crypto API &middot; zero dependencies</span>
   </footer>
 
 </div><!-- /.wrap -->
@@ -364,6 +437,7 @@
     3. decode.js — decode tab; calls setupDrop, log
 -->
 <script src="js/ui.js"></script>
+<script src="js/cipher.js"></script>
 <script src="js/encode.js"></script>
 <script src="js/decode.js"></script>
 
