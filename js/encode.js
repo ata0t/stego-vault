@@ -154,7 +154,9 @@ async function encodeImage() {
     const end = Math.min(bitIndex + CHUNK_SIZE, bits.length);
     for (; bitIndex < end; bitIndex++) {
       const i = slotToIndex(slots[bitIndex]);
-      px[i] = (px[i] & 0xFE) | bits[bitIndex]; // 0xFE clears LSB
+      const v = px[i];
+      if ((v & 1) !== bits[bitIndex])
+        px[i] = v === 0 ? 1 : v === 255 ? 254 : v + (Math.random() < 0.5 ? 1 : -1);
     }
 
     if (bitIndex < bits.length) {
@@ -164,8 +166,9 @@ async function encodeImage() {
       canvas.toBlob(blob => {
         encBlob = blob;
         encName = outputName();
-        log('encLog', `${bits.length.toLocaleString()} bits written`, '');
+        log('encLog', `${bits.length.toLocaleString()} bits written (LSB matching)`, '');
         log('encLog', 'Message hidden. Download or share the PNG as a file.', 'ok');
+        runDetect('enc', px);
         document.getElementById('shareBtn').hidden = !canShareFiles();
         document.getElementById('outActions').style.display = '';
         document.getElementById('encImg').src = canvas.toDataURL('image/png');

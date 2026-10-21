@@ -56,6 +56,77 @@ function formatBytes(n) {
 }
 
 
+function gammln(x) {
+  const c = [76.18009172947146, -86.50532032941677, 24.01409824083091,
+    -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let y = x, t = x + 5.5;
+  t -= (x + 0.5) * Math.log(t);
+  let s = 1.000000000190015;
+  for (let j = 0; j < 6; j++) s += c[j] / ++y;
+  return -t + Math.log(2.5066282746310005 * s / x);
+}
+
+function gammp(a, x) {
+  if (x <= 0) return 0;
+  if (x < a + 1) {
+    let ap = a, sum = 1 / a, del = sum;
+    for (let n = 0; n < 200; n++) {
+      ap++;
+      del *= x / ap;
+      sum += del;
+      if (Math.abs(del) < Math.abs(sum) * 1e-12) break;
+    }
+    return sum * Math.exp(-x + a * Math.log(x) - gammln(a));
+  }
+  let b = x + 1 - a, c = 1e300, d = 1 / b, h = d;
+  for (let i = 1; i < 200; i++) {
+    const an = -i * (i - a);
+    b += 2;
+    d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300;
+    c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300;
+    d = 1 / d;
+    const del = d * c;
+    h *= del;
+    if (Math.abs(del - 1) < 1e-12) break;
+  }
+  return 1 - Math.exp(-x + a * Math.log(x) - gammln(a)) * h;
+}
+
+function suspicion(px) {
+  const hist = new Float64Array(256);
+  for (let i = 0; i < px.length; i += 4) { hist[px[i]]++; hist[px[i + 1]]++; hist[px[i + 2]]++; }
+
+  let chi2 = 0, df = 0;
+  for (let k = 0; k < 128; k++) {
+    const expected = (hist[2 * k] + hist[2 * k + 1]) / 2;
+    if (expected < 4) continue;
+    chi2 += (hist[2 * k] - expected) ** 2 / expected;
+    df++;
+  }
+  df -= 1;
+  if (df < 1) return { score: 0, df: 0 };
+  return { score: Math.round((1 - gammp(df / 2, chi2 / 2)) * 100), df };
+}
+
+function detectVerdict(score, df) {
+  if (df < 1) return 'Not enough tonal variety to judge — try a real photo.';
+  if (score < 25) return 'Clean — no classic LSB-replacement signature.';
+  if (score < 60) return 'Minor statistical anomaly.';
+  return 'Strong hidden-data signature (classic LSB replacement).';
+}
+
+function runDetect(prefix, px) {
+  const { score, df } = suspicion(px);
+  const fill = document.getElementById(prefix + 'DetectFill');
+  fill.style.width = score + '%';
+  fill.className = 'detect-fill' + (score >= 60 ? ' crit' : score >= 25 ? ' warn' : '');
+  document.getElementById(prefix + 'DetectScore').textContent = df < 1 ? '—' : `${score} / 100`;
+  document.getElementById(prefix + 'DetectNote').textContent =
+    `${detectVerdict(score, df)} Chi-square attack detects classic LSB; modern ML detectors are harder.`;
+  document.getElementById(prefix + 'Detect').hidden = false;
+}
+
+
 let scrambleRun = 0;
 
 function scrambleIn(el, text) {

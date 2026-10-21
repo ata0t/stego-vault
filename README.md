@@ -62,9 +62,12 @@ The bar under the message box shows how much space you're using.
 1. **Key → two secrets.** The key is stretched with HKDF-SHA-256 into an AES-256 encryption key and a separate seed for the hiding pattern.
 2. **Encryption.** The message (and any file) is encrypted with AES-256-GCM, using a fresh random IV every time. GCM also adds an authentication tag, so a wrong key or a single changed bit is detected.
 3. **Scatter pattern.** The seed drives a shuffle that picks which red, green and blue channels in the picture receive each bit. Each chosen channel changes by at most 1 out of 255, which the eye can't see. Without the key, there's no way to know where the bits are.
-4. **Lossless output.** The result is saved as a PNG, which keeps every pixel exactly as written.
+4. **LSB matching.** When a chosen channel's low bit needs to change, its value is nudged up or down by 1 at random, rather than the low bit being forced. This avoids the statistical fingerprint that the classic chi-square (pairs-of-values) attack looks for, so that attack doesn't flag the picture.
+5. **Lossless output.** The result is saved as a PNG, which keeps every pixel exactly as written.
 
-Someone with forensic tools might suspect a picture contains hidden data, but they can't read it without the key.
+**Detectability meter.** Both tabs show a 0–100 "detectability" score for the picture, measured by running that chi-square attack right in your browser. You can also drop any PNG into the Decode tab to test it. Note that this attack targets classic LSB hiding; detecting LSB matching needs much more advanced tools, so a low score here is reassuring but not a guarantee.
+
+Someone with advanced forensic tools might still suspect a picture contains hidden data, but they can't read it without the key.
 
 ## Shortcuts
 
