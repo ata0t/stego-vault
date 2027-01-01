@@ -1,16 +1,17 @@
 document.getElementById('decFile').addEventListener('change', e => loadDecodeFile(e.target.files[0]));
 document.getElementById('decBtn').addEventListener('click', decodeImage);
 document.getElementById('replyBtn').addEventListener('click', reply);
-setupDrop('decZone', loadDecodeFile);
+setupDrop('decZone', 'decLog', loadDecodeFile);
 
+let decUrl = null;
 let revUrl = null;
 
 
 function loadDecodeFile(file) {
   if (!file) return;
-  const url = URL.createObjectURL(file);
-  const img = new Image();
-  img.onload = () => {
+  openImage(file, 'decLog', (img, url) => {
+    if (decUrl) URL.revokeObjectURL(decUrl);
+    decUrl   = url;
     decImgEl = img;
     document.getElementById('decImg').src = url;
     document.getElementById('decPreview').classList.add('has-image');
@@ -19,16 +20,7 @@ function loadDecodeFile(file) {
     document.getElementById('revealed').className = 'revealed';
     log('decLog', `Loaded ${file.name} (${img.width}×${img.height}). Enter the key to decrypt.`, 'nfo');
     log('decLog', `${(img.width * img.height).toLocaleString()} pixels`, '');
-  };
-  img.src = url;
-}
-
-
-function readBytes(px, slots, count) {
-  const bytes = new Uint8Array(count);
-  for (let i = 0; i < count * 8; i++)
-    bytes[i >> 3] = (bytes[i >> 3] << 1) | (px[slotToIndex(slots[i])] & 1);
-  return bytes;
+  });
 }
 
 
@@ -46,15 +38,13 @@ async function decodeImage() {
 
   const { aesKey, seed } = await deriveVault(keyBytes);
 
-  const canvas  = document.getElementById('decCanvas');
-  canvas.width  = decImgEl.width;
-  canvas.height = decImgEl.height;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(decImgEl, 0, 0);
-
-  // Flat pixel array: [R, G, B, A,  R, G, B, A, ...]
-  const px = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-  const total    = canvas.width * canvas.height * 3;
+  let px;
+  try {
+    px = drawPixels(document.getElementById('decCanvas'), decImgEl).imageData.data;
+  } catch {
+    return log('decLog', 'This browser could not process the picture. Try another device.', 'er');
+  }
+  const total    = decImgEl.width * decImgEl.height * 3;
   const maxBytes = Math.floor(total / 8);
 
   log('decLog', `${total.toLocaleString()} RGB channels`, '');
@@ -103,13 +93,15 @@ function showResult({ text, file }) {
   fileImg.hidden = true;
 
   if (file) {
-    revUrl = URL.createObjectURL(new Blob([file.bytes], { type: file.type }));
+    // Only pictures keep their type, so a hidden HTML file can't be opened as a page of this site
+    const isImage = /^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(file.type);
+    revUrl = URL.createObjectURL(new Blob([file.bytes], { type: isImage ? file.type : 'application/octet-stream' }));
     const link = document.getElementById('revFileLink');
     link.href     = revUrl;
     link.download = file.name;
     document.getElementById('revFileName').textContent = file.name;
     document.getElementById('revFileSize').textContent = formatBytes(file.bytes.length);
-    if (/^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(file.type)) {
+    if (isImage) {
       fileImg.src    = revUrl;
       fileImg.hidden = false;
     }

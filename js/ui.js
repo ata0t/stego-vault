@@ -4,19 +4,32 @@ let encBlob = null;
 let decImgEl = null;
 
 
-// Tab switching
-document.querySelectorAll('.tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+const tabs = Array.from(document.querySelectorAll('.tab-btn'));
+
+function selectTab(btn) {
+  for (const tab of tabs) {
+    const on = tab === btn;
+    tab.classList.toggle('active', on);
+    tab.setAttribute('aria-selected', on);
+    tab.tabIndex = on ? 0 : -1;
+    document.getElementById('panel-' + tab.dataset.tab).classList.toggle('active', on);
+  }
+}
+
+tabs.forEach((btn, i) => {
+  btn.addEventListener('click', () => selectTab(btn));
+  btn.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    selectTab(next);
+    next.focus();
   });
 });
 
 
 // Drag-and-drop — called by encode.js and decode.js with their own handlers
-function setupDrop(zoneId, handler) {
+function setupDrop(zoneId, logId, handler) {
   const zone = document.getElementById(zoneId);
   zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
   zone.addEventListener('dragleave', () => zone.classList.remove('over'));
@@ -24,8 +37,38 @@ function setupDrop(zoneId, handler) {
     e.preventDefault();
     zone.classList.remove('over');
     const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith('image/')) handler(file);
+    if (!file) return;
+    if (file.type.startsWith('image/')) handler(file);
+    else log(logId, `${file.name} is not a picture.`, 'er');
   });
+}
+
+
+// Loads a picture, or reports why it could not be opened
+function openImage(file, logId, onLoad) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload  = () => onLoad(img, url);
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    log(logId, `Could not open ${file.name}. Use a PNG, JPG or WebP picture.`, 'er');
+  };
+  img.src = url;
+}
+
+// Draws the picture on white and returns its pixels: [R, G, B, A,  R, G, B, A, ...]
+function drawPixels(canvas, img) {
+  canvas.width  = img.width;
+  canvas.height = img.height;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0);
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+  // Browsers leave the canvas blank instead of failing when a picture is over their size limit
+  if (imageData.data[3] !== 255) throw new Error('Canvas too large');
+  return { ctx, imageData };
 }
 
 

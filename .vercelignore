@@ -1,0 +1,12 @@
+.github/
+tests/
+node_modules/
+package.json
+package-lock.json
+playwright.config.js
+AGENTS.md
+CLAUDE.md
+PROGRESS.md
+README.md
+docs/encode.png
+docs/decode.png

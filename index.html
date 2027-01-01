@@ -4,13 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <title>StegoVault — Encrypted LSB Steganography</title>
+  <title>StegoVault: encrypted messages hidden in pictures</title>
+  <meta name="description" content="Hide an encrypted message or file inside an ordinary picture. Runs entirely in your browser.">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- connect-src 'none' stops scripts on this page from sending anything over the network -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
 
-  <!-- All visual styles -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="StegoVault">
+  <meta property="og:description" content="Hide an encrypted message or file inside an ordinary picture. Runs entirely in your browser.">
+  <meta property="og:url" content="https://encryption-site-rho.vercel.app/">
+  <meta property="og:image" content="https://encryption-site-rho.vercel.app/docs/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -25,14 +36,14 @@
         <path class="px-on" d="M12 6h4v4h-4z"/>
       </svg>
       StegoVault
-      <span class="wordmark-sub">v2.0</span>
+      <span class="wordmark-sub">v2.1</span>
     </div>
 
     <!-- ── Tab navigation ───────────────────────────────── -->
-    <nav class="tabs">
-      <button class="tab-btn active" data-tab="encode">Encode</button>
-      <button class="tab-btn"        data-tab="decode">Decode</button>
-    </nav>
+    <div class="tabs" role="tablist" aria-label="Mode">
+      <button class="tab-btn active" id="tab-encode" data-tab="encode" role="tab" aria-selected="true" aria-controls="panel-encode">Encode</button>
+      <button class="tab-btn" id="tab-decode" data-tab="decode" role="tab" aria-selected="false" aria-controls="panel-decode" tabindex="-1">Decode</button>
+    </div>
 
     <div class="header-badge">AES-256-GCM · runs locally</div>
   </header>
@@ -41,7 +52,7 @@
   <!-- ════════════════════════════════════════════════════
        ENCODE TAB
        ════════════════════════════════════════════════════ -->
-  <div id="panel-encode" class="tab-panel active">
+  <div id="panel-encode" class="tab-panel active" role="tabpanel" aria-labelledby="tab-encode">
     <div class="workspace">
 
       <div class="inputs">
@@ -102,7 +113,7 @@
       <aside class="output">
         <div class="activity">
           <div class="status" aria-live="polite">Add a cover image, a message and a key.</div>
-          <div class="out-actions" id="outActions" style="display:none">
+          <div class="out-actions" id="outActions" hidden>
             <div class="out-btns">
               <button class="btn btn-primary" id="dlBtn">Download PNG</button>
               <button class="btn btn-ghost" id="shareBtn" hidden>Share</button>
@@ -117,7 +128,7 @@
             <span class="fi" id="encInfo">No image loaded</span>
           </div>
           <div class="preview-stage">
-            <img id="encImg" src="" alt="Encode preview">
+            <img id="encImg" alt="Encode preview">
           </div>
         </div>
 
@@ -130,7 +141,7 @@
     </div>
 
     <!-- Off-screen canvas used by encode.js for pixel manipulation -->
-    <canvas id="encCanvas" style="display:none"></canvas>
+    <canvas id="encCanvas" hidden></canvas>
 
   </div><!-- /panel-encode -->
 
@@ -138,7 +149,7 @@
   <!-- ════════════════════════════════════════════════════
        DECODE TAB
        ════════════════════════════════════════════════════ -->
-  <div id="panel-decode" class="tab-panel">
+  <div id="panel-decode" class="tab-panel" role="tabpanel" aria-labelledby="tab-decode">
     <div class="workspace">
 
       <div class="inputs">
@@ -149,14 +160,14 @@
           <div class="drop-zone" id="decZone">
             <input type="file" id="decFile" accept="image/png" aria-label="Encoded PNG">
             <div class="dz-main">Drop the PNG here, paste, or <span>browse</span></div>
-            <div class="dz-hint">JPEG compression destroys LSB data — PNG files only</div>
+            <div class="dz-hint">PNG only. JPEG compression destroys the hidden data</div>
           </div>
         </div>
 
         <div class="step">
           <div class="step-label"><span class="step-num">02</span>Key</div>
           <input type="text" id="decKey" class="key-input" placeholder="Paste the 43-character key" spellcheck="false" autocomplete="off" aria-label="Decryption key">
-          <div class="key-hint">Without the exact key, the hidden bits can't be located or decrypted.</div>
+          <div class="key-hint">Without the exact key, the message can't be read.</div>
         </div>
 
         <!-- Action -->
@@ -195,7 +206,7 @@
             <span class="fi" id="decInfo">No image loaded</span>
           </div>
           <div class="preview-stage">
-            <img id="decImg" src="" alt="Decode preview">
+            <img id="decImg" alt="Decode preview">
           </div>
         </div>
 
@@ -208,7 +219,7 @@
     </div>
 
     <!-- Off-screen canvas used by decode.js -->
-    <canvas id="decCanvas" style="display:none"></canvas>
+    <canvas id="decCanvas" hidden></canvas>
 
   </div><!-- /panel-decode -->
 
@@ -222,12 +233,7 @@
 </div><!-- /.wrap -->
 
 
-<!--
-  Script load order matters:
-    1. ui.js    — shared state, helpers (log, setupDrop), animations
-    2. encode.js — encode tab; calls setupDrop, log
-    3. decode.js — decode tab; calls setupDrop, log
--->
+<!-- Load order matters: ui.js and cipher.js define what encode.js and decode.js use. -->
 <script src="js/ui.js"></script>
 <script src="js/cipher.js"></script>
 <script src="js/encode.js"></script>

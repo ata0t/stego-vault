@@ -82,8 +82,33 @@ function pickSlots(seed, total, count) {
   return slots;
 }
 
+// Slots count R, G and B only. Canvas pixel data also holds alpha, which is never touched.
 function slotToIndex(slot) {
   return Math.floor(slot / 3) * 4 + slot % 3;
+}
+
+// Most significant bit first
+function toBits(bytes) {
+  const bits = new Uint8Array(bytes.length * 8);
+  for (let i = 0; i < bits.length; i++) bits[i] = (bytes[i >> 3] >> (7 - (i & 7))) & 1;
+  return bits;
+}
+
+// LSB matching: a channel whose low bit is wrong moves by 1 in a random direction
+function embedBits(px, slots, bits, from = 0, to = bits.length) {
+  for (let b = from; b < to; b++) {
+    const i = slotToIndex(slots[b]);
+    const v = px[i];
+    if ((v & 1) !== bits[b])
+      px[i] = v === 0 ? 1 : v === 255 ? 254 : v + (Math.random() < 0.5 ? 1 : -1);
+  }
+}
+
+function readBytes(px, slots, count) {
+  const bytes = new Uint8Array(count);
+  for (let i = 0; i < count * 8; i++)
+    bytes[i >> 3] = (bytes[i >> 3] << 1) | (px[slotToIndex(slots[i])] & 1);
+  return bytes;
 }
 
 
