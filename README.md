@@ -1,6 +1,6 @@
 # StegoVault
 
-[![test](https://github.com/ata0t/stego-vault/actions/workflows/test.yml/badge.svg)](https://github.com/ata0t/stego-vault/actions/workflows/test.yml)
+[![test](https://github.com/ata0t/stego-vault-public/actions/workflows/test.yml/badge.svg)](https://github.com/ata0t/stego-vault-public/actions/workflows/test.yml)
 
 StegoVault hides an encrypted message or file inside an ordinary picture. The picture looks the same, and only someone with the key can read what is in it. Everything runs in the browser, in plain JavaScript with no runtime dependencies.
 

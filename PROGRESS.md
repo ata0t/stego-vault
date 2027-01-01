@@ -16,4 +16,5 @@ Not verified: Firefox, Safari, real phones, the Share button, and `vercel.json` 
 
 ## Log
 
+- **2027-01-01** Moved to the `stego-vault-public` repository and updated the README badge.
 - **2027-01-01** Version 2.1. Fonts moved from Google Fonts into the repository. Added a content policy, error messages for pictures that cannot be opened or exported, tab semantics with arrow keys, a favicon and link preview. Hidden files other than pictures are now offered with a neutral type. Corrected the README claim that bit positions can never be found. Added tests, CI and the MIT license.
