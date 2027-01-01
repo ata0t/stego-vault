@@ -1,92 +1,111 @@
 # StegoVault
 
-StegoVault hides encrypted messages inside ordinary pictures. To anyone else it looks like you and a friend are just sending each other photos, but each picture carries a secret message that only someone with the right key can read.
+[![test](https://github.com/ata0t/stego-vault/actions/workflows/test.yml/badge.svg)](https://github.com/ata0t/stego-vault/actions/workflows/test.yml)
 
-Everything runs in your browser. Nothing is uploaded anywhere.
+StegoVault hides an encrypted message or file inside an ordinary picture. The picture looks the same, and only someone with the key can read what is in it. Everything runs in the browser, in plain JavaScript with no runtime dependencies.
 
-## Running it
+**[Try the live demo](https://encryption-site-rho.vercel.app)**
 
-Open `index.html` in Chrome, Edge or Firefox, or host the folder on any static host such as GitHub Pages.
+![The Encode tab after hiding a message and a PDF in a landscape picture](docs/encode.png)
 
-The encryption uses the browser's Web Crypto API, which only works on `https://`, `localhost` or a page opened from your own computer. If the site says *Web Crypto unavailable*, serve the folder locally:
+<details>
+<summary>The Decode tab</summary>
 
-```bash
-python -m http.server 8000
-```
+![The Decode tab showing the decrypted message and the attached file](docs/decode.png)
 
-Then open `http://localhost:8000`.
+</details>
 
-## Sending a secret message
+## Why I built it
 
-1. Open the **Encode** tab.
-2. **Cover image:** drop in a picture, paste one with `Ctrl+V`, or click *browse*. Any PNG, JPG or WebP works. The bigger the picture, the more it can hold.
-3. **Secret message:** type your message. You can also click **Attach file** to hide a photo, PDF or zip along with it, or on its own.
-4. **Encryption key:** a new random key is filled in for you. Click **Copy** and give it to your friend through a *different* app than the one you'll send the picture with, or tell them in person. If you already share a key with this friend, paste it here instead.
-5. Click **Encrypt & hide** (or press `Ctrl+Enter`).
-6. Click **Download PNG** or **Share**, then send the picture to your friend **as a file**.
+It started as a school project to show how least significant bit (LSB) steganography works. The first version wrote plain text into the low bits of the pixels in order, so anyone who knew the method could read it. I rebuilt it around one question: what does it take for the message to stay private when someone knows exactly how the tool works? The answer became the current design, with real encryption, a key-dependent pattern and LSB matching.
 
-> **Send the picture as a file, not as a photo.** WhatsApp, Instagram, iMessage and most chat apps shrink photos before sending them, which destroys the hidden message. In WhatsApp use *Document*, in Telegram use *Send as file*, or attach it to an email.
+## How it works
 
-## Reading a secret message
+1. **One key, two secrets.** HKDF-SHA-256 turns the random 256-bit key into an AES-256 key and a separate 128-bit seed for the hiding pattern.
+2. **Encryption.** The message and file are encrypted with AES-256-GCM under a fresh random IV. The authentication tag exposes a wrong key or a changed bit.
+3. **Scattering.** The seed drives a shuffle that picks which red, green and blue values carry the bits.
+4. **LSB matching.** If the low bit of a value has to change, the value moves up or down by 1 at random. Overwriting the low bit would even out neighbouring histogram values, which is the trace the classic chi-square attack looks for. Matching leaves much less of it.
+5. **Lossless output.** The result is saved as a PNG, which keeps every pixel exactly as written.
 
-1. Open the **Decode** tab.
-2. Drop in the PNG you received, or paste it.
-3. Paste the key your friend gave you.
-4. Click **Decrypt** (or press `Ctrl+Enter`).
+The content policy of the page includes `connect-src 'none'`, so the browser itself stops its scripts from sending your message, key or picture over the network. Fonts are served from this repository.
 
-The message appears on the right. If a file was hidden too, it shows up with a **Download** button, and pictures are previewed right there.
+## What it protects, and what it does not
 
-To answer, click **Reply**. It switches to the Encode tab with the same key already filled in, so you only need to pick a new picture and type.
+| Situation | Protected |
+|---|---|
+| Someone has the picture but not the key | Yes. The content is encrypted with AES-256-GCM |
+| Someone edits the picture to alter the message | Yes. Decryption fails instead of showing a changed message |
+| Someone has the picture and the key | No. Use a separate channel for the key |
+| Someone has both the original and the encoded picture | Partly. They can see that it was changed, but not read it |
+| Forensic tools look for hidden data | No guarantee. LSB matching is harder to spot than plain LSB, not invisible |
+| One key is used for many pictures of the same size | Partly. The same positions are used each time, so comparing many pictures can reveal where the data sits. The content stays encrypted |
+| A key leaks later | No. Every picture made with that key can then be read |
 
-## The key
+Nobody has audited this code. It is a learning project, so do not rely on it where your safety depends on it.
 
-- A key is 43 characters long. Anyone who has the key and the picture can read the message, so keep it private.
-- Never send the key in the same chat as the pictures.
-- You can keep using one key for a whole conversation. Click **New key** whenever you want a fresh one, and send the new key to your friend the same careful way.
-- A wrong key, or a picture that was edited or compressed, shows an error instead of the message.
+## Using it
 
-## How much fits
+**To send:** open **Encode**, add a picture, type a message or attach a file, and click **Encrypt & hide**. Send the PNG to your friend, and the key through a different app or in person.
 
-Capacity depends on the picture size:
+**To read:** open **Decode**, add the PNG, paste the key and click **Decrypt**. **Reply** keeps the same key for your answer.
+
+> **Send the picture as a file, not as a photo.** Most chat apps compress photos, which destroys the hidden message. Use *Document* in WhatsApp, *Send as file* in Telegram, or an email attachment.
 
 | Picture | Holds about |
 |---|---|
 | 1200 × 800 | 350 KB |
 | 1920 × 1080 | 760 KB |
-| 4000 × 3000 (12 MP phone photo) | 4.3 MB |
+| 4000 × 3000 | 4.3 MB |
 
-The bar under the message box shows how much space you're using.
+`Ctrl+V` or `⌘V` pastes a picture into the open tab. `Ctrl+Enter` or `⌘Enter` runs it.
 
-## How it works
+Browsers that add noise to canvas data for privacy, such as Brave or Firefox with *resistFingerprinting*, can break decoding.
 
-1. **Key → two secrets.** The key is stretched with HKDF-SHA-256 into an AES-256 encryption key and a separate seed for the hiding pattern.
-2. **Encryption.** The message (and any file) is encrypted with AES-256-GCM, using a fresh random IV every time. GCM also adds an authentication tag, so a wrong key or a single changed bit is detected.
-3. **Scatter pattern.** The seed drives a shuffle that picks which red, green and blue channels in the picture receive each bit. Each chosen channel changes by at most 1 out of 255, which the eye can't see. Without the key, there's no way to know where the bits are.
-4. **LSB matching.** When a chosen channel's low bit needs to change, its value is nudged up or down by 1 at random, rather than the low bit being forced. This avoids the statistical fingerprint that the classic chi-square (pairs-of-values) attack looks for, so that attack doesn't flag the picture.
-5. **Lossless output.** The result is saved as a PNG, which keeps every pixel exactly as written.
+## Running it locally
 
-Someone with advanced forensic tools might still suspect a picture contains hidden data, but they can't read it without the key.
+Open `index.html` in a browser, or serve the folder:
 
-## Shortcuts
+```bash
+python3 -m http.server 8000
+```
 
-| Shortcut | Action |
-|---|---|
-| `Ctrl+V` / `⌘V` | Paste an image into the open tab |
-| `Ctrl+Enter` / `⌘Enter` | Encrypt & hide, or Decrypt |
+Web Crypto needs `https://`, `localhost` or a page opened from disk.
 
-## Good to know
+## Tests
 
-- Pictures made with the first version of StegoVault (no key) can't be read by this version.
-- Browsers that add noise to images for privacy, such as Brave or Firefox with *resistFingerprinting*, can break decoding. Use Chrome, Edge or regular Firefox.
-- The **Share** button only appears in browsers that support sharing files, mainly on phones and on Windows.
+The app has no dependencies. The browser tests use Playwright.
+
+```bash
+npm ci
+```
+
+```bash
+npm test
+```
+
+```bash
+npx playwright install chromium
+```
+
+```bash
+npm run test:e2e
+```
+
+The unit tests cover keys, encryption, tamper detection and the embedding. The browser tests run full round trips and check the error cases, the capacity limit and that no request leaves the page. GitHub Actions runs both on every push.
 
 ## Project structure
 
 ```
 index.html     page layout
-style.css      styles (light and dark theme)
-js/ui.js       tabs, drag and drop, paste, shortcuts, activity log
-js/cipher.js   key handling, encryption, scatter pattern, message format
+style.css      styles, light and dark
+js/ui.js       tabs, drag and drop, picture loading, shortcuts, log
+js/cipher.js   keys, encryption, scatter pattern, embedding, message format
 js/encode.js   Encode tab
 js/decode.js   Decode tab
+fonts/         IBM Plex
+tests/         unit and browser tests
 ```
+
+## License
+
+[MIT](LICENSE). IBM Plex is licensed under the [SIL Open Font License](fonts/OFL.txt).
